@@ -102,6 +102,16 @@
         ->get()
         ->mapWithKeys(fn($term) => [$term->slug() => $term->title]);
 
+    // Jumlah dealer per kategori: semua dealer aktif, termasuk yang belum punya koordinat peta
+    $dealerCounts = \Statamic\Facades\Entry::query()
+        ->where('collection', 'dealers')
+        ->where('is_active', true)
+        ->get()
+        ->groupBy(fn($dealer) => $dealer->dealer_categories?->first()?->slug() ?? '')
+        ->map(fn($group) => $group->count());
+
+    $counterCategories = $dealerCategories->filter(fn($label, $slug) => ($dealerCounts[$slug] ?? 0) > 0);
+
     // Label informasi dealer
     $dealerLabels =
         \Statamic\Facades\GlobalSet::findByHandle('dealer_label_information')?->inCurrentSite()?->data() ?? collect();
@@ -145,11 +155,30 @@
         @if ($dealerSection && ($dealerSection['show'] ?? false))
             <section id="{{ $dealerSection['anchor'] ?? 'dealer-page' }}">
                 <div class="container">
-                    <div class="my-18 md:my-18 lg:my-30 flow flex flex-col gap-4 items-center">
-                        <h2 class="text-left md:text-center lg:text-center">{{ $dealerSection['heading'] ?? '' }}</h2>
-                        <div class="w-full lg:w-160 text-left md:text-center lg:text-center">
-                            {!! $dealerSection['description'] ?? '' !!}
+                    <div class="my-18 md:my-18 lg:my-30 flex flex-col lg:flex-row items-start gap-8">
+                        <div class="w-full lg:w-[55%] flow flex flex-col gap-4">
+                            <h2>{{ $dealerSection['heading'] ?? '' }}</h2>
+                            <div>{!! $dealerSection['description'] ?? '' !!}</div>
                         </div>
+
+                        {{-- Counter --}}
+                        @if ($counterCategories->isNotEmpty())
+                            <div class="w-full lg:w-[45%] grid gap-2 md:gap-4 lg:gap-4"
+                                style="grid-template-columns: repeat({{ $counterCategories->count() }}, minmax(0, 1fr));">
+                                @foreach ($counterCategories as $slug => $label)
+                                    <a href="{{ '?' . http_build_query(['dealer_category' => $slug]) . '#dealer-content' }}"
+                                        class="group flex flex-col items-start lg:items-center gap-2 lg:gap-4 bg-(--color-surface) hover:bg-(--color-primary) p-4 lg:px-4 lg:py-8 rounded-xl transition-colors">
+                                        <p
+                                            class="text-3xl lg:text-4xl text-(--color-primary) group-hover:text-white font-(family-name:--font-display) font-semibold transition-colors">
+                                            {{ $dealerCounts[$slug] ?? 0 }}
+                                        </p>
+                                        <p
+                                            class="text-(--color-primary) group-hover:text-white text-xs md:text-xs lg:text-sm lg:leading-[1.2rem] transition-colors">
+                                            {{ $label }}</p>
+                                    </a>
+                                @endforeach
+                            </div>
+                        @endif
                     </div>
                 </div>
             </section>
