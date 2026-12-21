@@ -132,9 +132,12 @@
     // List: 3 post
     $blogList = $blogLatest->slice(1, 3)->values();
 
-    // Jumlah dealer per kategori
-    $dealerCounts = collect($dealers ?? [])
-        ->groupBy('dealer-category')
+    // Jumlah dealer per kategori: semua dealer aktif, termasuk yang belum punya koordinat peta
+    $dealerCounts = \Statamic\Facades\Entry::query()
+        ->where('collection', 'dealers')
+        ->where('is_active', true)
+        ->get()
+        ->groupBy(fn($dealer) => $dealer->dealer_categories?->first()?->slug() ?? '')
         ->map(fn($group) => $group->count());
 
     // Dealer kategori
